@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#080d16">
+<title>Guardia IT 🛡️</title>
+<link rel="manifest" id="pwa-manifest">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<script>
+// PWA Manifest inline (no requiere servidor)
+(function(){
+  const manifest={name:"Guardia IT",short_name:"GuardiaIT",description:"Registro de guardia técnica IT",start_url:".",display:"standalone",background_color:"#080d16",theme_color:"#080d16",orientation:"portrait",icons:[{src:"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%23111827'/%3E%3Ctext y='.9em' font-size='80' x='10'%3E%F0%9F%9B%A1%EF%B8%8F%3C/text%3E%3C/svg%3E",sizes:"any",type:"image/svg+xml"}]};
+  const blob=new Blob([JSON.stringify(manifest)],{type:"application/json"});
+  const el=document.getElementById("pwa-manifest");
+  if(el)el.href=URL.createObjectURL(blob);
+})();
+// Service Worker para caché offline
+if("serviceWorker" in navigator){
+  const sw=`const C="guardia-v2",A=["https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap","https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"];self.addEventListener("install",e=>e.waitUntil(caches.open(C).then(c=>c.addAll(A).catch(()=>{})).then(()=>self.skipWaiting())));self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener("fetch",e=>{if(e.request.method!=="GET")return;e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(res=>{if(res.ok){const c=res.clone();caches.open(C).then(ca=>ca.put(e.request,c));}return res;}).catch(()=>new Response("Offline",{status=503}))));});`;
+  try{const b=new Blob([sw],{type:"application/javascript"});navigator.serviceWorker.register(URL.createObjectURL(b)).catch(()=>{});}catch(e){}
+}
+</script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#080d16;--surf:#111827;--border:#1e2d45;--text:#f1f5f9;--muted:#64748b;--blue:#3b82f6;--indigo:#6366f1;--green:#22c55e;--yellow:#eab308;--orange:#f97316;--red:#ef4444;--purple:#a855f7}
+body.light{--bg:#f0f4f8;--surf:#fff;--border:#e2e8f0;--text:#0f172a;--muted:#94a3b8}
+html,body{min-height:100%;font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-thumb{background:#334155;border-radius:3px}
+input,select,textarea{transition:border-color .2s,box-shadow .2s;font-family:'DM Sans',sans-serif}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue)!important;box-shadow:0 0 0 3px rgba(59,130,246,.15)}
+button:active{transform:scale(.97)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes popIn{from{transform:scale(.9);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+@keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.4)}50%{box-shadow:0 0 0 8px rgba(34,197,94,0)}}
+.fade-up{animation:fadeUp .3s ease forwards}
+@media print{.no-print{display:none!important}body{background:#fff!important;color:#000!important}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script>
+// ═══════════════════════════════════════════
+// STORAGE
+// ═══════════════════════════════════════════
+const SK="guardia_reg_v3",CK="guardia_cfg_v3",TK="guardia_theme",TRNK="guardia_turno_v1",PK="guardia_plantillas_v1",OK="guardia_oficinas_v1",HDK="guardia_header_v1";
+const loadR=()=>{try{const r=localStorage.getItem(SK);return r?JSON.parse(r):demoData();}catch{return demoData();}};
+const saveR=d=>{try{localStorage.setItem(SK,JSON.stringify(d));}catch{}};
+const loadC=()=>{try{const r=localStorage.getItem(CK);return r?JSON.parse(r):DEF_CFG;}catch{return DEF_CFG;}};
+const saveC=c=>{try{localStorage.setItem(CK,JSON.stringify(c));}catch{}};
+const loadTh=()=>localStorage.getItem(TK)||"dark";
+const saveTh=t=>localStorage.setItem(TK,t);
+const loadTurno=()=>{try{const r=localStorage.getItem(TRNK);return r?JSON.parse(r):null;}catch{return null;}};
+const saveTurno=t=>{try{localStorage.setItem(TRNK,JSON.stringify(t));}catch{}};
+const loadPlantillas=()=>{try{const r=localStorage.getItem(PK);return r?JSON.parse(r):DEF_PLANTILLAS;}catch{return DEF_PLANTILLAS;}};
+const savePlantillas=p=>{try{localStorage.setItem(PK,JSON.stringify(p));}catch{}};
+const DEF_OFICINAS=["Administración","Contabilidad","RRHH","Logística","Ventas","Depósito","Gerencia","Recepción","Sistemas","Legal"];
+const loadOficinas=()=>{try{const r=localStorage.getItem(OK);return r?JSON.parse(r):DEF_OFICINAS;}catch{return DEF_OFICINAS;}};
+const saveOficinas=o=>{try{localStorage.setItem(OK,JSON.stringify(o));}catch{}};
+const DEF_HEADER={linea1:"Prefectura San Lorenzo",linea2:"Seccion Comunicaciones e Informatica",logo:null};
+const loadHeader=()=>{try{const r=localStorage.getItem(HDK);return r?JSON.parse(r):DEF_HEADER;}catch{return DEF_HEADER;}};
+const saveHeader=h=>{try{localStorage.setItem(HDK,JSON.stringify(h));}catch{}};
+
+// ═══════════════════════════════════════════
+// CONSTANTS
+// ═══════════════════════════════════════════
+const DEF_CFG={tecnico:"Mi Nombre",empresa:"Mi Empresa IT",wa_token:"",wa_phone_id:"",wa_numero:""};
+const DEF_PLANTILLAS=[
+  {id:1,nombre:"🔑 Reset contraseña",tipo:"Reset de contraseña",descripcion:"Se restableció la contraseña del usuario.",prioridad:"media",estado:"finalizado",notas:"Recordar cambiar cada 90 días."},
+  {id:2,nombre:"🖨️ Problema impresora",tipo:"Problema de impresora",descripcion:"Se diagnosticó y solucionó el problema de la impresora.",prioridad:"media",estado:"finalizado",notas:""},
+  {id:3,nombre:"🌐 Caída de red",tipo:"Configuración de red",descripcion:"Se diagnosticó la caída de red. Reinicio de equipos y verificación de cableado.",prioridad:"alta",estado:"en_proceso",notas:"Verificar con ISP si persiste."},
+  {id:4,nombre:"🛡️ Guardia pasiva",tipo:"Guardia pasiva",descripcion:"Guardia sin incidentes.",prioridad:"baja",estado:"finalizado",notas:""},
+];
+const TIPOS=["Soporte telefónico","Reset de contraseña","Configuración de red","Instalación de software","Reparación de hardware","Problema de impresora","Problema de correo","Acceso remoto / VPN","Backup / Restauración","Actualización de sistema","Virus / Malware","Capacitación al usuario","Guardia pasiva","Otro"];
+const PRIO={baja:{color:"#22c55e",bg:"rgba(34,197,94,.15)",label:"Baja",emoji:"🟢"},media:{color:"#eab308",bg:"rgba(234,179,8,.15)",label:"Media",emoji:"🟡"},alta:{color:"#f97316",bg:"rgba(249,115,22,.15)",label:"Alta",emoji:"🟠"},critica:{color:"#ef4444",bg:"rgba(239,68,68,.15)",label:"Crítica",emoji:"🔴"}};
+const ESTADO={pendiente:{color:"#eab308",label:"Pendiente",emoji:"⏳"},en_proceso:{color:"#3b82f6",label:"En proceso",emoji:"⚙️"},finalizado:{color:"#22c55e",label:"Finalizado",emoji:"✅"},derivado:{color:"#a855f7",label:"Derivado",emoji:"↗️"}};
+
+function demoData(){
+  const h=nowDate();
+  return[
+    {id:1,fecha:h,hora_inicio:"08:05",hora_fin:"08:25",tipo:"Reset de contraseña",descripcion:"Usuario Ana García no podía ingresar. Se restableció contraseña.",solicitante:"Ana García",oficina:"RRHH",prioridad:"media",estado:"finalizado",notas:"Cambiar cada 90 días.",foto:null},
+    {id:2,fecha:h,hora_inicio:"09:30",hora_fin:"10:15",tipo:"Problema de impresora",descripcion:"Papel atascado reiterado en HP de depósito. Limpieza de rodillo.",solicitante:"Martín López",oficina:"Logística",prioridad:"media",estado:"finalizado",notas:"Funciona OK.",foto:null},
+    {id:3,fecha:h,hora_inicio:"11:00",hora_fin:"",tipo:"Configuración de red",descripcion:"Caída de internet piso 2. Reinicio de switch y verificación de cableado.",solicitante:"Diego Torres",oficina:"Ventas",prioridad:"alta",estado:"en_proceso",notas:"Esperando confirmación ISP.",foto:null},
+  ];
+}
+
+let nextId=(()=>{try{const d=localStorage.getItem(SK);if(d){const a=JSON.parse(d);return Math.max(...a.map(r=>r.id),9)+1;}}catch{}return 10;})();
+
+// ═══════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════
+const nowTime=()=>new Date().toTimeString().slice(0,5);
+const nowDate=()=>new Date().toISOString().slice(0,10);
+const fmtF=iso=>{if(!iso)return"";const[y,m,d]=iso.split("-");return`${d}/${m}/${y}`;};
+const dur=(a,b)=>{if(!a||!b)return"—";const[h1,m1]=a.split(":").map(Number),[h2,m2]=b.split(":").map(Number);const t=(h2*60+m2)-(h1*60+m1);if(t<=0)return"—";return t<60?`${t} min`:`${Math.floor(t/60)}h ${t%60}min`;};
+const esc=s=>String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const minsDiff=(a,b)=>{if(!a||!b)return 0;const[h1,m1]=a.split(":").map(Number),[h2,m2]=b.split(":").map(Number);return Math.max(0,(h2*60+m2)-(h1*60+m1));};
+
+// ═══════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════
+const S={
+  registros:loadR(), config:loadC(), theme:loadTh(),
+  turno:loadTurno(),
+  plantillas:loadPlantillas(),
+  oficinas:loadOficinas(),
+  pdfHeader:loadHeader(),
+  showOficinas:false,
+  tab:"hoy",
+  toast:null,toastT:null,
+  showForm:false,editItem:null,_fd:null,
+  expandId:null,histExpandId:null,
+  filtroFecha:"",filtroTipo:"",filtroPrio:"",filtroTexto:"",
+  soloTurno:false,
+  photoModal:null,showFirma:false,showBackup:false,showPlantillas:false,
+  alertasVistas:new Set(),
+  timers:{},
+};
+
+// ═══════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════
+const $=id=>document.getElementById(id);
+function render(){$("root").innerHTML=buildApp();bindInputs();}
+function toast(msg,type="success"){
+  if(S.toastT)clearTimeout(S.toastT);
+  S.toast={msg,type};
+  S.toastT=setTimeout(()=>{S.toast=null;const t=$("toast");if(t)t.innerHTML="";},3500);
+  const t=$("toast");if(t)t.innerHTML=buildToast();
+}
+
+// ═══════════════════════════════════════════
+// TIMERS
+// ═══════════════════════════════════════════
+function timerStart(id){
+  const t=S.timers[id]||{elapsed:0};
+  t.start=Date.now();t.running=true;
+  t.iv=setInterval(()=>tickTimer(id),1000);
+  S.timers[id]=t;render();
+}
+function timerStop(id){
+  const t=S.timers[id];if(!t||!t.running)return;
+  t.elapsed+=(Date.now()-t.start);t.running=false;clearInterval(t.iv);
+  const fin=nowTime();
+  S.registros=S.registros.map(r=>r.id===id?{...r,hora_fin:fin}:r);saveR(S.registros);
+  render();
+}
+function timerReset(id){if(S.timers[id]){clearInterval(S.timers[id].iv);delete S.timers[id];}render();}
+function timerDisp(id){
+  const t=S.timers[id];if(!t)return null;
+  const ms=t.running?t.elapsed+(Date.now()-t.start):t.elapsed;
+  const s=Math.floor(ms/1000),m=Math.floor(s/60)%60,h=Math.floor(s/3600),sec=s%60;
+  return h>0?`${h}:${String(m).padStart(2,"0")}:${String(sec).padStart(2,"0")}`:`${String(m).padStart(2,"0")}:${String(sec).padStart(2,"0")}`;
+}
+function tickTimer(id){
+  const d=timerDisp(id);if(!d)return;
+  [`timer-sm-${id}`,`timer-lg-${id}`].forEach(eid=>{const e=$(eid);if(e)e.textContent=d;});
+}
+setInterval(()=>Object.keys(S.timers).filter(id=>S.timers[id]?.running).forEach(id=>tickTimer(id)),1000);
+
+// ═══════════════════════════════════════════
+// TURNO
+// ═══════════════════════════════════════════
+function iniciarTurno(){
+  const ahora=new Date();
+  S.turno={inicio:ahora.toTimeString().slice(0,5),fecha:nowDate(),inicioTs:ahora.toISOString()};
+  saveTurno(S.turno);
+  toast(`🟢 Turno iniciado a las ${S.turno.inicio}`);
+  render();
+}
+
+async function finalizarTurno(){
+  if(!S.turno)return;
+  const ahora=new Date();
+  const horaFin=ahora.toTimeString().slice(0,5);
+  const fechaTurno=S.turno.fecha;
+  const registrosTurno=S.registros.filter(r=>r.fecha===fechaTurno);
+  const fin=nowTime();
+  const cfg=S.config;
+  const{wa_token,wa_phone_id,wa_numero,tecnico}=cfg;
+  const tieneWA=wa_token&&wa_phone_id&&wa_numero;
+
+  // Armar mensaje de resumen
+  const total=registrosTurno.length;
+  const finN=registrosTurno.filter(r=>r.estado==="finalizado").length;
+  const crit=registrosTurno.filter(r=>r.prioridad==="critica").length;
+  const pend=registrosTurno.filter(r=>r.estado==="pendiente"||r.estado==="en_proceso");
+  let mins=0;
+  registrosTurno.forEach(r=>{if(r.hora_inicio&&r.hora_fin)mins+=minsDiff(r.hora_inicio,r.hora_fin);});
+  const h=Math.floor(mins/60),m=mins%60;
+  const lineas=registrosTurno.map((r,i)=>{
+    const pe=PRIO[r.prioridad]||PRIO.media,ee=ESTADO[r.estado]||ESTADO.finalizado,dd=dur(r.hora_inicio,r.hora_fin);
+    return `${i+1}. ${pe.emoji} *#${String(r.id).padStart(3,"0")} — ${r.tipo}*\n`+
+      `   ${ee.emoji} *Estado:* ${ee.label}${r.prioridad==="critica"?" 🔴 CRÍTICO":""}\n`+
+      (r.solicitante?`   👤 *Solicitante:* ${r.solicitante}\n`:"")+
+      (r.oficina?`   🏢 *Oficina:* ${r.oficina}\n`:"")+
+      `   🕐 ${r.hora_inicio||"—"}${r.hora_fin?" → "+r.hora_fin:""}${dd!=="—"?" ("+dd+")":""}\n`+
+      `   📝 ${r.descripcion}\n`+
+      (r.notas?`   💡 _${r.notas}_\n`:"");
+  }).join("\n");
+  const msg=
+    `🛡️ *GUARDIA IT — CIERRE DE TURNO*\n`+
+    `━━━━━━━━━━━━━━━━━━\n`+
+    `👷 *Técnico:* ${tecnico}\n`+
+    `🏢 *Empresa:* ${cfg.empresa}\n`+
+    `📅 *Fecha:* ${fmtF(S.turno.fecha)}\n`+
+    `🕐 *Horario:* ${S.turno.inicio} → ${horaFin}\n`+
+    `━━━━━━━━━━━━━━━━━━\n`+
+    `📋 *Total trabajos:* ${total}\n`+
+    `✅ *Finalizados:* ${finN}\n`+
+    `🔴 *Críticos:* ${crit}\n`+
+    `⏱ *Tiempo trabajado:* ${h}h ${m}min\n`+
+    (pend.length>0?`⚠️ *Sin cerrar:* ${pend.map(r=>"#"+String(r.id).padStart(3,"0")+" "+r.tipo+(r.solicitante?" ("+r.solicitante+")":"")).join(", ")}\n`:"")+
+    `━━━━━━━━━━━━━━━━━━\n`+
+    `*DETALLE DE TRABAJOS:*\n\n${lineas}`+
+    `━━━━━━━━━━━━━━━━━━\n`+
+    `_Fin de guardia — ${tecnico}_`;
+
+  if(!confirm(`¿Finalizar turno? Se registrarán ${total} trabajo(s) del día.`))return;
+
+  // Marcar en_proceso como derivados
+  S.registros=S.registros.map(r=>(r.fecha===fechaTurno&&r.estado==="en_proceso")?{...r,estado:"derivado",hora_fin:r.hora_fin||fin}:r);
+  saveR(S.registros);
+
+  if(tieneWA){
+    try{
+      const res=await fetch(`https://graph.facebook.com/v18.0/${wa_phone_id}/messages`,{
+        method:"POST",
+        headers:{"Authorization":`Bearer ${wa_token}`,"Content-Type":"application/json"},
+        body:JSON.stringify({messaging_product:"whatsapp",to:wa_numero,type:"text",text:{body:msg}})
+      });
+      const data=await res.json();
+      if(res.ok){
+        toast("🏁 Turno finalizado. ✅ Resumen enviado por WhatsApp.");
+      } else {
+        // Falló WA → ofrecer copiar
+        await clipboardFallback(msg,"🏁 Turno finalizado. ⚠️ Error WA — resumen copiado al portapapeles.");
+      }
+    }catch(e){
+      await clipboardFallback(msg,"🏁 Turno finalizado. ⚠️ Sin conexión — resumen copiado al portapapeles.");
+    }
+  } else {
+    // No tiene WA configurado → copiar al portapapeles
+    await clipboardFallback(msg,"🏁 Turno finalizado. 📋 Resumen copiado — pegalo en WhatsApp manualmente.");
+  }
+
+  S.turno=null;saveTurno(null);
+  render();
+}
+
+async function clipboardFallback(text,toastMsg){
+  try{
+    await navigator.clipboard.writeText(text);
+    toast(toastMsg);
+  }catch(e){
+    prompt("Copiá este resumen y pegalo en WhatsApp:",text);
+    toast("🏁 Turno finalizado. Copiá el texto del cuadro.");
+  }
+}
+
+// ═══════════════════════════════════════════
+// PLANTILLAS
+// ═══════════════════════════════════════════
+function openPlantillas(){S.showPlantillas=true;render();}
+function usarPlantilla(id){
+  const p=S.plantillas.find(x=>x.id===id);
+  if(!p)return;
+  S._fd={fecha:nowDate(),hora_inicio:nowTime(),hora_fin:"",tipo:p.tipo,descripcion:p.descripcion,solicitante:"",oficina:"",prioridad:p.prioridad,estado:p.estado,notas:p.notas,foto:null};
+  S.showPlantillas=false;S.showForm=true;render();
+}
+function guardarComoPlantilla(){
+  const tipo=$("f-tipo")?.value||S._fd?.tipo||"";
+  const desc=$("f-desc")?.value||S._fd?.descripcion||"";
+  const notas=$("f-notas")?.value||S._fd?.notas||"";
+  if(!tipo){toast("⚠️ Completá el tipo primero","error");return;}
+  const nombre=prompt("Nombre para la plantilla:",tipo);
+  if(!nombre)return;
+  const nueva={id:Date.now(),nombre,tipo,descripcion:desc,prioridad:S._fd?.prioridad||"media",estado:S._fd?.estado||"finalizado",notas};
+  S.plantillas=[...S.plantillas,nueva];
+  savePlantillas(S.plantillas);
+  toast("✅ Plantilla guardada");
+}
+function eliminarPlantilla(id){
+  if(!confirm("¿Eliminar esta plantilla?"))return;
+  S.plantillas=S.plantillas.filter(p=>p.id!==id);
+  savePlantillas(S.plantillas);
+  render();
+}
+function buildPlantillasModal(dk){
+  const bg=dk?"#111827":"#fff";
+  return`<div onclick="S.showPlantillas=false;render()" style="position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:200;display:flex;align-items:flex-end;justify-content:center">
+    <div onclick="event.stopPropagation()" style="background:${bg};width:100%;max-width:600px;border-radius:20px 20px 0 0;padding:24px 20px 36px;max-height:82vh;overflow-y:auto;animation:slideUp .3s ease">
+      <div style="width:40px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 20px"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px">
+        <h3 style="font-family:'Syne',sans-serif;font-size:18px;font-weight:800">⚡ Plantillas rápidas</h3>
+        <span style="font-size:12px;color:var(--muted)">${S.plantillas.length} guardadas</span>
+      </div>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:16px;line-height:1.5">Tocá una para pre-cargar el formulario. Podés guardar tus propias plantillas desde el formulario.</p>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:20px">
+        ${S.plantillas.map(p=>`<div style="display:flex;align-items:center;gap:10px;background:${dk?"rgba(255,255,255,.04)":"#f8fafc"};border:1px solid var(--border);border-radius:12px;padding:12px 14px">
+          <div style="flex:1;min-width:0" onclick="usarPlantilla(${p.id})" style="cursor:pointer">
+            <div style="font-weight:700;font-size:14px;margin-bottom:3px;cursor:pointer" onclick="usarPlantilla(${p.id})">${esc(p.nombre)}</div>
+            <div style="font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.tipo)} · ${PRIO[p.prioridad]?.emoji||""} ${PRIO[p.prioridad]?.label||""}</div>
+          </div>
+          <button onclick="usarPlantilla(${p.id})" style="padding:8px 16px;background:linear-gradient(135deg,#3b82f6,#6366f1);border:none;border-radius:9px;color:#fff;font-family:'Syne',sans-serif;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap">Usar</button>
+          <button onclick="eliminarPlantilla(${p.id})" style="padding:8px 10px;background:rgba(239,68,68,.1);color:#f87171;border:1px solid rgba(239,68,68,.25);border-radius:9px;font-size:13px;cursor:pointer">🗑</button>
+        </div>`).join("")}
+        ${S.plantillas.length===0?`<div style="text-align:center;padding:32px;color:var(--muted)"><div style="font-size:36px">📋</div><p style="margin-top:8px">Aún no hay plantillas</p></div>`:""}
+      </div>
+      <button onclick="S.showPlantillas=false;render()" style="width:100%;padding:13px;background:${dk?"rgba(255,255,255,.06)":"#f1f5f9"};border:1px solid var(--border);border-radius:12px;color:var(--text);font-family:'DM Sans',sans-serif;font-weight:600;font-size:15px;cursor:pointer">Cerrar</button>
+    </div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════
+// ALERTA TRABAJOS ABIERTOS > 2HS
+// ═══════════════════════════════════════════
+function checkAlertas(){
+  const ahora=Date.now();
+  const abiertos=S.registros.filter(r=>r.estado==="en_proceso"||r.estado==="pendiente");
+  abiertos.forEach(r=>{
+    if(S.alertasVistas.has(r.id))return;
+    if(!r.hora_inicio)return;
+    const [hh,mm]=r.hora_inicio.split(":").map(Number);
+    const inicio=new Date();inicio.setHours(hh,mm,0,0);
+    const diffMin=Math.floor((ahora-inicio)/60000);
+    if(diffMin>=120){
+      S.alertasVistas.add(r.id);
+      toast(`⚠️ #${String(r.id).padStart(3,"0")} "${r.tipo}" lleva más de 2hs abierto!`,"error");
+    }
+  });
+}
+setInterval(checkAlertas,60000);
+
+// ═══════════════════════════════════════════
+// WHATSAPP (por registro individual — DESHABILITADO en turno activo)
+// ═══════════════════════════════════════════
+async function sendWA(reg,cfg){
+  // Solo envía por registro si NO hay turno activo
+  if(S.turno) return;
+  const{wa_token,wa_phone_id,wa_numero,tecnico}=cfg;
+  if(!wa_token||!wa_phone_id||!wa_numero)return;
+  const p=PRIO[reg.prioridad]||PRIO.media,e=ESTADO[reg.estado]||ESTADO.finalizado,d=dur(reg.hora_inicio,reg.hora_fin);
+  const msg=`🛡️ *GUARDIA IT — Registro #${String(reg.id).padStart(3,"0")}*\n━━━━━━━━━━━━━━━━━━\n`+
+    `⚙️ *Tipo:* ${reg.tipo}\n`+
+    `${p.emoji} *Prioridad:* ${p.label}\n`+
+    `${e.emoji} *Estado:* ${e.label}\n`+
+    `━━━━━━━━━━━━━━━━━━\n`+
+    `👤 *Solicitante:* ${reg.solicitante||"—"}\n`+
+    `🏢 *Oficina/Sector:* ${reg.oficina||"—"}\n`+
+    `📅 *Fecha:* ${fmtF(reg.fecha)}\n`+
+    `🕐 *Horario:* ${reg.hora_inicio||""}${reg.hora_fin?" → "+reg.hora_fin:""}\n`+
+    (d!=="—"?`⏱ *Duración:* ${d}\n`:"")+
+    `━━━━━━━━━━━━━━━━━━\n`+
+    `📝 *Descripción:*\n${reg.descripcion}\n`+
+    (reg.notas?`\n💡 *Notas:*\n_${reg.notas}_\n`:"")+
+    `━━━━━━━━━━━━━━━━━━\n`+
+    `_👷 ${tecnico}_`;
+  try{await fetch(`https://graph.facebook.com/v18.0/${wa_phone_id}/messages`,{method:"POST",headers:{"Authorization":`Bearer ${wa_token}`,"Content-Type":"application/json"},body:JSON.stringify({messaging_product:"whatsapp",to:wa_numero,type:"text",text:{body:msg}})});}catch(e){console.warn(e);}
+}
+
+// ═══════════════════════════════════════════
+// EXPORTS — Excel (base64, sin CDN externo)
+// ═══════════════════════════════════════════
+function getFiltered(){
+  return S.registros.filter(r=>{
+    if(S.soloTurno&&S.turno&&r.fecha!==S.turno.fecha)return false;
+    if(S.filtroFecha&&r.fecha!==S.filtroFecha)return false;
+    if(S.filtroTipo&&r.tipo!==S.filtroTipo)return false;
+    if(S.filtroPrio&&r.prioridad!==S.filtroPrio)return false;
+    if(S.filtroTexto){const q=S.filtroTexto.toLowerCase();if(!(r.tipo+r.descripcion+r.solicitante+r.oficina+r.notas||"").toLowerCase().includes(q))return false;}
+    return true;
+  }).sort((a,b)=>b.fecha!==a.fecha?b.fecha.localeCompare(a.fecha):(b.hora_inicio||"").localeCompare(a.hora_inicio||""));
+}
+
+function exportExcel(){
+  ensureXLSX(()=>{
+  try{
+    const filtered=getFiltered();
+    if(filtered.length===0){toast("Sin registros para exportar","error");return;}
+    const rows=filtered.map((r,i)=>({
+      "N°":i+1,"ID":r.id,"Fecha":fmtF(r.fecha),
+      "Hora Inicio":r.hora_inicio||"","Hora Fin":r.hora_fin||"","Duración":dur(r.hora_inicio,r.hora_fin),
+      "Tipo":r.tipo,"Solicitante":r.solicitante||"","Oficina":r.oficina||"",
+      "Prioridad":PRIO[r.prioridad]?.label||r.prioridad,"Estado":ESTADO[r.estado]?.label||r.estado,
+      "Descripción":r.descripcion,"Notas":r.notas||"","Técnico":S.config.tecnico,
+    }));
+    const ws=XLSX.utils.json_to_sheet(rows);
+    ws["!cols"]=[{wch:4},{wch:6},{wch:12},{wch:10},{wch:10},{wch:10},{wch:22},{wch:18},{wch:16},{wch:10},{wch:12},{wch:45},{wch:30},{wch:16}];
+    const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,ws,"Guardia IT");
+    const res=[["LIBRO DE GUARDIA IT"],["Técnico:",S.config.tecnico],["Empresa:",S.config.empresa],["Exportado:",new Date().toLocaleString("es-AR")],[""],["Total:",filtered.length],["Finalizados:",filtered.filter(r=>r.estado==="finalizado").length],["Críticos:",filtered.filter(r=>r.prioridad==="critica").length]];
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(res),"Resumen");
+    const wbout=XLSX.write(wb,{bookType:"xlsx",type:"array"});
+    const blob=new Blob([wbout],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a");
+    a.href=url;a.download=`Guardia_IT_${S.config.tecnico.replace(/\s/g,"_")}_${nowDate()}.xlsx`;
+    document.body.appendChild(a);a.click();
+    setTimeout(()=>{document.body.removeChild(a);URL.revokeObjectURL(url);},2000);
+    toast("📊 Excel descargado ✓");
+  }catch(e){toast("❌ Error al exportar: "+e.message,"error");console.error(e);}
+  });
+}
+
+function exportPDF(){
+  const filtered=getFiltered();
+  if(filtered.length===0){toast("Sin registros para exportar","error");return;}
+  const rows=filtered.map((r,i)=>`<tr style="background:${i%2===0?"#f8fafc":"#fff"}">
+    <td>${i+1}</td><td>${esc(fmtF(r.fecha))}</td>
+    <td>${esc(r.hora_inicio||"")}${r.hora_fin?" → "+esc(r.hora_fin):""}</td>
+    <td>${esc(dur(r.hora_inicio,r.hora_fin))}</td>
+    <td><strong>${esc(r.tipo)}</strong></td>
+    <td>${esc(r.solicitante||"")}${r.oficina?" ("+esc(r.oficina)+")":""}</td>
+    <td style="color:${PRIO[r.prioridad]?.color||"#000"}">${PRIO[r.prioridad]?.label||""}</td>
+    <td style="color:${ESTADO[r.estado]?.color||"#000"}">${ESTADO[r.estado]?.label||""}</td>
+    <td>${esc(r.descripcion)}</td>
+    <td>${esc(r.notas||"")}</td>
+  </tr>`).join("");
+  const ph=S.pdfHeader;
+  const headerHTML=`<div style="display:flex;align-items:center;gap:16px;margin-bottom:14px;padding-bottom:12px;border-bottom:2px solid #1e3a8a">
+    ${ph.logo?`<img src="${ph.logo}" style="height:60px;max-width:160px;object-fit:contain">`:""}
+    <div>
+      ${ph.linea1?`<div style="font-size:16px;font-weight:800;color:#1e40af;font-family:Arial,sans-serif">${esc(ph.linea1)}</div>`:""}
+      ${ph.linea2?`<div style="font-size:13px;color:#3b5ea6;font-family:Arial,sans-serif">${esc(ph.linea2)}</div>`:""}
+    </div>
+  </div>`;
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8">
+  <title>Guardia IT — ${esc(S.config.tecnico)}</title>
+  <style>
+    body{font-family:Arial,sans-serif;font-size:10px;color:#111;margin:16px}
+    h1{font-size:16px;color:#1e40af;margin-bottom:3px}
+    .meta{color:#64748b;font-size:11px;margin-bottom:12px}
+    table{width:100%;border-collapse:collapse}
+    th{background:#1e3a8a;color:#fff;padding:6px 5px;text-align:left;font-size:9px;text-transform:uppercase}
+    td{padding:6px 5px;border-bottom:1px solid #e2e8f0;vertical-align:top;font-size:10px}
+    .stats{display:flex;gap:16px;margin-bottom:12px}
+    .stat{background:#f0f7ff;border:1px solid #bfdbfe;border-radius:6px;padding:8px 14px;text-align:center}
+    .stat b{display:block;font-size:20px;color:#1d4ed8}.stat span{font-size:9px;color:#64748b;text-transform:uppercase}
+    @media print{.noprint{display:none!important}body{margin:8px}}
+  </style></head><body>
+  ${headerHTML}
+  <h1>📋 Libro de Guardia IT</h1>
+  <div class="meta">Técnico: <strong>${esc(S.config.tecnico)}</strong> &nbsp;|&nbsp; Empresa: <strong>${esc(S.config.empresa)}</strong> &nbsp;|&nbsp; ${new Date().toLocaleString("es-AR")}</div>
+  <div class="stats">
+    <div class="stat"><b>${filtered.length}</b><span>Total</span></div>
+    <div class="stat"><b>${filtered.filter(r=>r.estado==="finalizado").length}</b><span>Finalizados</span></div>
+    <div class="stat"><b>${filtered.filter(r=>r.prioridad==="critica").length}</b><span>Críticos</span></div>
+  </div>
+  <div class="noprint" style="margin-bottom:10px;display:flex;gap:8px">
+    <button onclick="window.print()" style="padding:8px 16px;background:#1e40af;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:13px">🖨️ Imprimir / Guardar PDF</button>
+    <button onclick="window.close()" style="padding:8px 16px;background:#64748b;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:13px">✕ Cerrar</button>
+  </div>
+  <table><thead><tr><th>#</th><th>Fecha</th><th>Horario</th><th>Dur.</th><th>Tipo</th><th>Solicitante</th><th>Prioridad</th><th>Estado</th><th>Descripción</th><th>Notas</th></tr></thead>
+  <tbody>${rows}</tbody></table>
+  <p style="margin-top:16px;color:#64748b;font-size:10px;text-align:center">Firma: _________________________________ &nbsp;&nbsp; Aclaración: _________________________________</p>
+  <script>window.onload=()=>setTimeout(()=>window.print(),400);<\/script>
+  </body></html>`;
+  // Descarga como .html para máxima compatibilidad — el usuario lo abre y usa Imprimir→PDF
+  try{
+    const blob=new Blob([html],{type:"text/html;charset=utf-8"});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a");
+    a.href=url;
+    a.download=`Guardia_IT_${S.config.tecnico.replace(/\s/g,"_")}_${nowDate()}.html`;
+    document.body.appendChild(a);a.click();
+    setTimeout(()=>{document.body.removeChild(a);URL.revokeObjectURL(url);},2000);
+    toast("📄 Descargado — abrí el archivo y tocá Imprimir → Guardar como PDF");
+  }catch(e){
+    // Fallback: abrir en nueva pestaña
+    const blob=new Blob([html],{type:"text/html;charset=utf-8"});
+    const url=URL.createObjectURL(blob);
+    window.open(url,"_blank");
+    toast("📄 Abrí la pestaña → Imprimir → Guardar como PDF");
+  }
+}
+
+// ═══════════════════════════════════════════
+// BACKUP
+// ═══════════════════════════════════════════
+function exportBackup(){
+  const blob=new Blob([JSON.stringify({version:3,date:new Date().toISOString(),config:S.config,registros:S.registros},null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");a.href=url;a.download=`Guardia_IT_backup_${nowDate()}.json`;
+  document.body.appendChild(a);a.click();
+  setTimeout(()=>{document.body.removeChild(a);URL.revokeObjectURL(url);},2000);
+  toast("💾 Backup descargado");
+}
+function importBackup(file){
+  const rd=new FileReader();
+  rd.onload=e=>{
+    try{
+      const d=JSON.parse(e.target.result);
+      if(!d.registros||!Array.isArray(d.registros))throw new Error("Formato inválido");
+      if(!confirm(`¿Importar ${d.registros.length} registros? Esto REEMPLAZA los datos actuales.`))return;
+      S.registros=d.registros;
+      if(d.config)S.config={...DEF_CFG,...d.config};
+      saveR(S.registros);saveC(S.config);
+      nextId=Math.max(...S.registros.map(r=>r.id),9)+1;
+      S.showBackup=false;render();toast(`✅ ${d.registros.length} registros importados`);
+    }catch(err){toast("❌ Archivo inválido","error");}
+  };
+  rd.readAsText(file);
+}
+
+// ═══════════════════════════════════════════
+// BUILD APP
+// ═══════════════════════════════════════════
+function buildApp(){
+  const dk=S.theme==="dark";
+  return`<div style="font-family:'DM Sans',sans-serif;min-height:100vh;background:var(--bg);color:var(--text)">
+    <div id="toast">${buildToast()}</div>
+    ${buildHeader(dk)}
+    ${S.turno?buildTurnoBanner(dk):""}
+    <div style="padding-bottom:90px">
+      ${S.tab==="hoy"?buildHoy(dk):""}
+      ${S.tab==="historial"?buildHistorial(dk):""}
+      ${S.tab==="config"?buildConfig(dk):""}
+    </div>
+    ${buildNav(dk)}
+    ${S.showForm?buildFormModal(dk):""}
+    ${S.photoModal?buildPhotoModal():""}
+    ${S.showFirma?buildFirmaModal(dk):""}
+    ${S.showBackup?buildBackupModal(dk):""}
+    ${S.showPlantillas?buildPlantillasModal(dk):""}
+    ${S.showOficinas?buildOficinasModal(dk):""}
+  </div>`;
+}
+
+function buildToast(){
+  if(!S.toast)return"";
+  const t=S.toast;
+  return`<div style="position:fixed;bottom:80px;left:50%;transform:translateX(-50%);z-index:9999;padding:12px 22px;border-radius:12px;font-weight:600;font-size:14px;background:${t.type==="success"?"linear-gradient(135deg,#22c55e,#16a34a)":"#ef4444"};color:#fff;box-shadow:0 8px 32px rgba(0,0,0,.45);animation:popIn .3s ease;white-space:nowrap;pointer-events:none">${esc(t.msg)}</div>`;
+}
+
+// ═══════════════════════════════════════════
+// HEADER
+// ═══════════════════════════════════════════
+function buildHeader(dk){
+  const hoy=S.registros.filter(r=>r.fecha===nowDate());
+  const ep=hoy.filter(r=>r.estado==="en_proceso").length;
+  const fecha=new Date().toLocaleDateString("es-AR",{weekday:"long",day:"numeric",month:"long"});
+  return`<header class="no-print" style="padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--border);background:${dk?"rgba(8,13,22,.95)":"rgba(255,255,255,.95)"};backdrop-filter:blur(12px);position:sticky;top:0;z-index:50">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="width:38px;height:38px;background:linear-gradient(135deg,#3b82f6,#6366f1);border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0">🛡️</div>
+      <div>
+        <div style="font-family:'Syne',sans-serif;font-weight:800;font-size:15px;line-height:1.1">Guardia IT</div>
+        <div style="font-size:11px;color:var(--muted);text-transform:capitalize">${esc(fecha)}</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      ${ep>0?`<span style="background:rgba(249,115,22,.15);color:#f97316;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:700;animation:pulse 1.5s infinite">⚙️ ${ep} en proceso</span>`:""}
+      <span style="background:rgba(59,130,246,.12);color:#60a5fa;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:600">${hoy.length} hoy</span>
+      <button onclick="toggleTheme()" style="background:none;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:6px 9px;cursor:pointer;font-size:15px">${S.theme==="dark"?"☀️":"🌙"}</button>
+    </div>
+  </header>`;
+}
+
+// ═══════════════════════════════════════════
+// TURNO BANNER
+// ═══════════════════════════════════════════
+function buildTurnoBanner(dk){
+  let elapsed="";
+  if(S.turno?.inicioTs){
+    const diff=Math.floor((Date.now()-new Date(S.turno.inicioTs))/60000);
+    const hh=Math.floor(diff/60),mm=diff%60;
+    elapsed=`${hh>0?hh+"h ":""}${mm}min`;
+  }
+  return`<div class="no-print" style="background:linear-gradient(135deg,rgba(34,197,94,.15),rgba(34,197,94,.08));border-bottom:2px solid rgba(34,197,94,.35);padding:12px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="width:10px;height:10px;background:#22c55e;border-radius:50%;animation:glow 2s infinite;flex-shrink:0"></div>
+      <div>
+        <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:13px;color:#4ade80">TURNO ACTIVO — ${esc(S.config.tecnico)}</div>
+        <div style="font-size:12px;color:${dk?"#86efac":"#16a34a"}">Desde las ${esc(S.turno.inicio)} · <span id="turno-elapsed">${elapsed}</span> en curso</div>
+      </div>
+    </div>
+    <button onclick="finalizarTurno()" style="padding:9px 18px;background:linear-gradient(135deg,#ef4444,#dc2626);border:none;border-radius:10px;color:#fff;font-family:'Syne',sans-serif;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap;box-shadow:0 3px 12px rgba(239,68,68,.35)">
+      🏁 Finalizar y enviar WhatsApp
+    </button>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════
+// NAV
+// ═══════════════════════════════════════════
+function buildNav(dk){
+  const hoy=S.registros.filter(r=>r.fecha===nowDate()).length;
+  const items=[{id:"hoy",icon:"🏠",label:"Hoy",badge:hoy},{id:"historial",icon:"📚",label:"Historial",badge:null},{id:"config",icon:"⚙️",label:"Config",badge:null}];
+  return`<nav class="no-print" style="position:fixed;bottom:0;left:0;right:0;z-index:100;background:${dk?"#0d1117":"#fff"};border-top:1px solid var(--border);display:flex;padding:8px 0 12px;backdrop-filter:blur(12px)">
+    ${items.map(it=>{const a=S.tab===it.id;return`<button onclick="setTab('${it.id}')" style="flex:1;background:none;border:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;position:relative">
+      <span style="font-size:22px">${it.icon}</span>
+      <span style="font-size:11px;font-weight:${a?700:500};color:${a?"#3b82f6":"var(--muted)"}">${it.label}</span>
+      ${it.badge>0?`<span style="position:absolute;top:2px;right:25%;background:#3b82f6;color:#fff;border-radius:999px;font-size:9px;font-weight:700;padding:1px 5px">${it.badge}</span>`:""}
+      ${a?`<div style="position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);width:20px;height:3px;background:#3b82f6;border-radius:2px"></div>`:""}
+    </button>`;}).join("")}
+  </nav>`;
+}
+
+// ═══════════════════════════════════════════
+// HOY
+// ═══════════════════════════════════════════
+function buildHoy(dk){
+  const todosHoy=S.registros.filter(r=>r.fecha===nowDate()).sort((a,b)=>(b.hora_inicio||"").localeCompare(a.hora_inicio||""));
+  // Finalizados solo en historial
+  const hoy=todosHoy.filter(r=>r.estado!=="finalizado");
+  const finalizadasHoy=[];
+  const st={total:todosHoy.length,fin:todosHoy.filter(r=>r.estado==="finalizado").length,ep:todosHoy.filter(r=>r.estado==="en_proceso").length,pend:todosHoy.filter(r=>r.estado==="pendiente").length};
+  const statItems=[{l:"Total",v:st.total,c:"#6366f1",i:"📋"},{l:"Hechos",v:st.fin,c:"#22c55e",i:"✅"},{l:"En curso",v:st.ep,c:"#3b82f6",i:"⚙️"},{l:"Pendiente",v:st.pend,c:"#eab308",i:"⏳"}];
+  // Detectar trabajos abiertos > 2hs para banner
+  const ahora=Date.now();
+  const demorados=todosHoy.filter(r=>{
+    if(r.estado!=="en_proceso"&&r.estado!=="pendiente")return false;
+    if(!r.hora_inicio)return false;
+    const [hh,mm]=r.hora_inicio.split(":").map(Number);
+    const ini=new Date();ini.setHours(hh,mm,0,0);
+    return Math.floor((ahora-ini)/60000)>=120;
+  });
+  return`<div style="padding:18px 16px;max-width:700px;margin:0 auto">
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px" class="fade-up">
+      ${statItems.map(s=>`<div style="background:${dk?"#111827":"#fff"};border:1px solid var(--border);border-radius:12px;padding:14px 10px;text-align:center;border-top:3px solid ${s.c}">
+        <div style="font-size:20px">${s.i}</div>
+        <div style="font-family:'Syne',sans-serif;font-size:26px;font-weight:800;color:${s.c};line-height:1">${s.v}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:3px">${s.l}</div>
+      </div>`).join("")}
+    </div>
+    ${demorados.length>0?`
+    <div style="background:rgba(239,68,68,.1);border:1.5px solid rgba(239,68,68,.4);border-radius:14px;padding:14px 16px;margin-bottom:16px;animation:pulse 2s infinite">
+      <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:13px;color:#f87171;margin-bottom:8px">⚠️ ${demorados.length} trabajo${demorados.length>1?"s":""} llevan más de 2 horas abierto${demorados.length>1?"s":""}:</div>
+      ${demorados.map(r=>`<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(239,68,68,.15)">
+        <span style="font-size:13px;color:${dk?"#fca5a5":"#dc2626"}">#${String(r.id).padStart(3,"0")} — ${esc(r.tipo)} ${r.solicitante?"("+esc(r.solicitante)+")":""}</span>
+        <button onclick="finalizarReg(${r.id})" style="padding:4px 10px;background:rgba(239,68,68,.15);color:#f87171;border:1px solid rgba(239,68,68,.3);border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap">✅ Finalizar</button>
+      </div>`).join("")}
+    </div>`:""}
+    ${!S.turno?`
+    <div style="background:${dk?"rgba(34,197,94,.08)":"rgba(34,197,94,.06)"};border:1.5px dashed rgba(34,197,94,.4);border-radius:14px;padding:18px;margin-bottom:16px;text-align:center">
+      <div style="font-size:13px;color:${dk?"#86efac":"#16a34a"};margin-bottom:10px;font-weight:500">Sin turno activo. Al finalizar el turno se envía el resumen completo por WhatsApp.</div>
+      <button onclick="iniciarTurno()" style="padding:12px 28px;background:linear-gradient(135deg,#22c55e,#16a34a);border:none;border-radius:12px;color:#fff;font-family:'Syne',sans-serif;font-weight:700;font-size:15px;cursor:pointer;box-shadow:0 4px 16px rgba(34,197,94,.3)">
+        🟢 Iniciar turno
+      </button>
+    </div>`:""}
+    <div style="display:grid;grid-template-columns:1fr auto auto auto;gap:10px;margin-bottom:20px">
+      <button onclick="openForm()" style="padding:14px;background:linear-gradient(135deg,#3b82f6,#6366f1);border:none;border-radius:14px;color:#fff;font-family:'Syne',sans-serif;font-size:16px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 20px rgba(59,130,246,.35)">
+        ＋ Registrar trabajo
+      </button>
+      <button onclick="openPlantillas()" title="Plantillas rápidas" style="padding:14px 12px;background:${dk?"rgba(234,179,8,.15)":"rgba(234,179,8,.1)"};border:1px solid rgba(234,179,8,.3);border-radius:14px;color:#eab308;font-size:20px;cursor:pointer">⚡</button>
+      <button onclick="openFirma()" title="Resumen del turno" style="padding:14px 12px;background:${dk?"rgba(99,102,241,.15)":"rgba(99,102,241,.1)"};border:1px solid rgba(99,102,241,.3);border-radius:14px;color:#a5b4fc;font-size:20px;cursor:pointer">📋</button>
+      <button onclick="openBackup()" title="Backup" style="padding:14px 12px;background:${dk?"rgba(34,197,94,.12)":"rgba(34,197,94,.08)"};border:1px solid rgba(34,197,94,.25);border-radius:14px;color:#4ade80;font-size:20px;cursor:pointer">💾</button>
+    </div>
+    ${hoy.length===0&&st.fin===0?`<div style="text-align:center;padding:48px 20px;color:var(--muted)"><div style="font-size:48px;margin-bottom:12px">📋</div><p style="font-size:15px;font-weight:500">Sin registros hoy</p><p style="font-size:13px;margin-top:4px">Tocá "Registrar trabajo" para empezar</p></div>`:
+    hoy.length===0&&st.fin>0?`<div style="text-align:center;padding:32px 20px;color:var(--muted)"><div style="font-size:40px;margin-bottom:10px">✅</div><p style="font-size:14px;font-weight:500">Todos los trabajos de hoy finalizados</p><p style="font-size:12px;margin-top:4px">Mirá el historial para verlos</p></div>`:
+    `<div style="display:flex;flex-direction:column;gap:12px">${hoy.map(r=>buildCard(r,dk,"hoy")).join("")}</div>`}
+    ${S.turno&&finalizadasHoy.length>0?`
+    <div style="margin-top:24px">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <div style="height:1px;flex:1;background:var(--border)"></div>
+        <span style="font-size:12px;font-weight:700;color:#22c55e;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.25);padding:4px 12px;border-radius:999px;white-space:nowrap">✅ Finalizadas hoy (${finalizadasHoy.length})</span>
+        <div style="height:1px;flex:1;background:var(--border)"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;opacity:.75">
+        ${finalizadasHoy.map(r=>buildCard(r,dk,"hoy")).join("")}
+      </div>
+    </div>`:""}
+  </div>`;
+}
+
+// ═══════════════════════════════════════════
+// CARD
+// ═══════════════════════════════════════════
+function buildCard(r,dk,ctx){
+  const p=PRIO[r.prioridad]||PRIO.media,e=ESTADO[r.estado]||ESTADO.pendiente,d=dur(r.hora_inicio,r.hora_fin);
+  const exp=(ctx==="hoy"?S.expandId:S.histExpandId)===r.id;
+  const tog=ctx==="hoy"?"toggleExp":"toggleHExp";
+  const td=timerDisp(r.id),tr=S.timers[r.id]?.running;
+  return`<div style="background:${dk?"#111827":"#fff"};border:1px solid var(--border);border-radius:14px;overflow:hidden;border-left:4px solid ${p.color};animation:fadeUp .3s ease">
+    <div onclick="${tog}(${r.id})" style="padding:14px 16px;cursor:pointer;display:flex;align-items:flex-start;gap:12px;justify-content:space-between">
+      <div style="flex:1;min-width:0">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px">
+          <span style="font-family:'Syne',sans-serif;font-weight:700;font-size:13px;color:#3b82f6">#${String(r.id).padStart(3,"0")}</span>
+          <span style="background:${p.bg};color:${p.color};padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700">${p.emoji} ${p.label}</span>
+          <span style="background:${e.color}18;color:${e.color};padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700">${e.emoji} ${e.label}</span>
+        </div>
+        <div style="font-weight:600;font-size:14px;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.tipo)}</div>
+        <div style="font-size:12px;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap">
+          <span>🕐 ${esc(r.hora_inicio||"")}${r.hora_fin?" → "+esc(r.hora_fin):" → ..."}</span>
+          ${d!=="—"?`<span>⏱ ${d}</span>`:""}
+          ${r.solicitante?`<span>👤 ${esc(r.solicitante)}</span>`:""}
+          ${td?`<span id="timer-sm-${r.id}" style="color:${tr?"#f97316":"#60a5fa"};font-weight:700">⏱ ${td}</span>`:`<span id="timer-sm-${r.id}"></span>`}
+        </div>
+      </div>
+      <span style="font-size:16px;color:var(--muted);flex-shrink:0;transform:${exp?"rotate(180deg)":"none"};transition:transform .2s">▼</span>
+    </div>
+    ${exp?`<div style="padding:0 16px 14px;border-top:1px solid var(--border);padding-top:12px">
+      ${r.oficina?`<div style="font-size:13px;margin-bottom:6px"><span style="color:var(--muted);font-weight:600">Oficina: </span>${esc(r.oficina)}</div>`:""}
+      <div style="font-size:13px;line-height:1.6;margin-bottom:8px;color:${dk?"#94a3b8":"#475569"}">${esc(r.descripcion)}</div>
+      ${r.notas?`<div style="background:${dk?"rgba(59,130,246,.08)":"#f0f7ff"};border-left:3px solid #3b82f6;padding:10px 12px;border-radius:0 8px 8px 0;font-size:13px;margin-bottom:12px;color:${dk?"#93c5fd":"#1d4ed8"}">📝 ${esc(r.notas)}</div>`:""}
+      ${r.foto?`<div style="margin-bottom:12px"><img src="${r.foto}" onclick="openPhoto(${r.id})" style="max-width:100%;max-height:160px;border-radius:8px;cursor:pointer;border:2px solid var(--border);object-fit:cover"></div>`:""}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;padding:10px;background:${dk?"rgba(59,130,246,.06)":"rgba(59,130,246,.04)"};border:1px solid rgba(59,130,246,.15);border-radius:10px;align-items:center">
+        <span style="font-size:12px;font-weight:600;color:#60a5fa;flex-shrink:0">⏱ Cronómetro:</span>
+        ${!S.timers[r.id]?`<button onclick="timerStart(${r.id})" style="padding:6px 12px;background:rgba(34,197,94,.15);color:#4ade80;border:1px solid rgba(34,197,94,.3);border-radius:8px;font-size:12px;font-weight:600;cursor:pointer">▶ Iniciar</button>`:`
+          <span id="timer-lg-${r.id}" style="font-size:16px;font-weight:700;color:${tr?"#f97316":"#60a5fa"};min-width:70px;font-variant-numeric:tabular-nums">${td||""}</span>
+          ${tr?`<button onclick="timerStop(${r.id})" style="padding:6px 12px;background:rgba(239,68,68,.15);color:#f87171;border:1px solid rgba(239,68,68,.3);border-radius:8px;font-size:12px;font-weight:600;cursor:pointer">⏹ Detener</button>`:`<button onclick="timerStart(${r.id})" style="padding:6px 12px;background:rgba(34,197,94,.15);color:#4ade80;border:1px solid rgba(34,197,94,.3);border-radius:8px;font-size:12px;font-weight:600;cursor:pointer">▶ Reanudar</button>`}
+          <button onclick="timerReset(${r.id})" style="padding:6px 10px;background:rgba(255,255,255,.06);color:var(--muted);border:1px solid var(--border);border-radius:8px;font-size:12px;cursor:pointer">↺</button>`}
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        ${r.estado!=="finalizado"?`<button onclick="finalizarReg(${r.id})" style="padding:8px 14px;background:rgba(34,197,94,.15);color:#22c55e;border:1px solid rgba(34,197,94,.3);border-radius:8px;font-size:12px;font-weight:600;cursor:pointer">✅ Finalizar</button>`:""}
+        <button onclick="editarReg(${r.id})" style="padding:8px 14px;background:rgba(59,130,246,.12);color:#60a5fa;border:1px solid rgba(59,130,246,.25);border-radius:8px;font-size:12px;font-weight:600;cursor:pointer">✏️ Editar</button>
+        <button onclick="adjFoto(${r.id})" style="padding:8px 14px;background:rgba(168,85,247,.12);color:#c084fc;border:1px solid rgba(168,85,247,.25);border-radius:8px;font-size:12px;font-weight:600;cursor:pointer">📷 Foto</button>
+        <button onclick="eliminarReg(${r.id})" style="padding:8px 14px;background:rgba(239,68,68,.1);color:#f87171;border:1px solid rgba(239,68,68,.25);border-radius:8px;font-size:12px;font-weight:600;cursor:pointer">🗑 Eliminar</button>
+      </div>
+    </div>`:""}
+  </div>`;
+}
+
+// ═══════════════════════════════════════════
+// HISTORIAL
+// ═══════════════════════════════════════════
+function buildHistorial(dk){
+  const filtered=getFiltered();
+  const pF={};filtered.forEach(r=>{if(!pF[r.fecha])pF[r.fecha]=[];pF[r.fecha].push(r);});
+  const sel=`padding:8px 12px;background:${dk?"rgba(255,255,255,.05)":"#f8fafc"};border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;outline:none;flex:1;min-width:100px`;
+  return`<div style="padding:18px 16px;max-width:700px;margin:0 auto">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap;gap:10px">
+      <h2 style="font-family:'Syne',sans-serif;font-size:18px;font-weight:800">📚 Historial</h2>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        ${S.turno?`<button onclick="S.soloTurno=!S.soloTurno;rerenderHistList()" style="padding:5px 12px;background:${S.soloTurno?"linear-gradient(135deg,#22c55e,#16a34a)":"rgba(34,197,94,.12)"};border:1px solid rgba(34,197,94,.35);border-radius:999px;color:${S.soloTurno?"#fff":"#4ade80"};font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap">${S.soloTurno?"✅ Solo turno":"🟢 Ver solo turno"}</button>`:""}
+        <span style="background:rgba(99,102,241,.15);color:#a5b4fc;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:600">${filtered.length} registros</span>
+      </div>
+    </div>
+    <div style="margin-bottom:12px">
+      <input type="text" placeholder="🔍 Buscar descripción, solicitante, tipo..." value="${esc(S.filtroTexto)}" oninput="S.filtroTexto=this.value;rerenderHistList()" style="width:100%;padding:11px 16px;background:${dk?"#111827":"#fff"};border:1.5px solid var(--border);border-radius:12px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px">
+    </div>
+    <div style="background:${dk?"#111827":"#fff"};border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:8px">
+      <input type="date" style="${sel}" value="${S.filtroFecha}" onchange="S.filtroFecha=this.value;rerenderHistList()">
+      <select style="${sel}" onchange="S.filtroTipo=this.value;rerenderHistList()">
+        <option value="">Todos los tipos</option>
+        ${TIPOS.map(t=>`<option value="${esc(t)}" ${S.filtroTipo===t?"selected":""}>${esc(t)}</option>`).join("")}
+      </select>
+      <select style="${sel}" onchange="S.filtroPrio=this.value;rerenderHistList()">
+        <option value="">Todas las prioridades</option>
+        ${Object.entries(PRIO).map(([k,v])=>`<option value="${k}" ${S.filtroPrio===k?"selected":""}>${v.emoji} ${v.label}</option>`).join("")}
+      </select>
+      ${(S.filtroFecha||S.filtroTipo||S.filtroPrio||S.filtroTexto)?`<button onclick="limpiarF()" style="padding:8px 12px;background:rgba(239,68,68,.12);color:#f87171;border:1px solid rgba(239,68,68,.3);border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap">✕ Limpiar</button>`:""}
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:20px">
+      <button onclick="exportExcel()" style="padding:11px 8px;background:linear-gradient(135deg,#16a34a,#15803d);border:none;border-radius:12px;color:#fff;font-family:'Syne',sans-serif;font-weight:700;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px">📊 Excel</button>
+      <button onclick="exportPDF()" style="padding:11px 8px;background:linear-gradient(135deg,#dc2626,#b91c1c);border:none;border-radius:12px;color:#fff;font-family:'Syne',sans-serif;font-weight:700;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px">📄 PDF</button>
+      <button onclick="openBackup()" style="padding:11px 8px;background:${dk?"rgba(34,197,94,.12)":"rgba(34,197,94,.08)"};border:1px solid rgba(34,197,94,.25);border-radius:12px;color:#4ade80;font-family:'Syne',sans-serif;font-weight:700;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px">💾 Backup</button>
+    </div>
+    <div id="hist-list">${buildHistList(pF,dk)}</div>
+  </div>`;
+}
+function buildHistList(pF,dk){
+  if(!pF){const f=getFiltered();pF={};f.forEach(r=>{if(!pF[r.fecha])pF[r.fecha]=[];pF[r.fecha].push(r);});dk=S.theme==="dark";}
+  if(Object.keys(pF).length===0)return`<div style="text-align:center;padding:48px 20px;color:var(--muted)"><div style="font-size:48px;margin-bottom:12px">🔍</div><p>Sin registros</p></div>`;
+  return Object.entries(pF).map(([fecha,items])=>`<div style="margin-bottom:20px" class="fade-up">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+      <div style="height:1px;flex:1;background:var(--border)"></div>
+      <span style="font-size:12px;font-weight:700;color:var(--muted);padding:4px 12px;background:${dk?"#111827":"#fff"};border:1px solid var(--border);border-radius:999px;white-space:nowrap">📅 ${fmtF(fecha)} — ${items.length} trabajo${items.length!==1?"s":""}</span>
+      <div style="height:1px;flex:1;background:var(--border)"></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">${items.map(r=>buildCard(r,dk,"historial")).join("")}</div>
+  </div>`).join("");
+}
+function rerenderHistList(){
+  const el=$("hist-list");if(el)el.innerHTML=buildHistList(null,null);
+}
+
+// ═══════════════════════════════════════════
+// CONFIG
+// ═══════════════════════════════════════════
+function buildConfig(dk){
+  const c=S.config,bg=dk?"#111827":"#fff",bd=dk?"#1e2d45":"#e2e8f0";
+  const inp=`width:100%;padding:10px 13px;background:${dk?"#131f30":"#f8fafc"};border:1.5px solid ${bd};border-radius:9px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px`;
+  return`<div style="padding:18px 16px;max-width:500px;margin:0 auto">
+    <h2 style="font-family:'Syne',sans-serif;font-size:18px;font-weight:800;margin-bottom:24px">⚙️ Configuración</h2>
+    <div style="background:${bg};border:1px solid ${bd};border-radius:14px;padding:20px;margin-bottom:16px">
+      <div style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:14px;font-size:15px">👤 Mis datos</div>
+      <div style="margin-bottom:12px">
+        <label style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);display:block;margin-bottom:6px">Nombre (técnico)</label>
+        <input style="${inp}" value="${esc(c.tecnico)}" id="cfg-tec" placeholder="Ej: Juan Pérez">
+      </div>
+      <div>
+        <label style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);display:block;margin-bottom:6px">Empresa / Organización</label>
+        <input style="${inp}" value="${esc(c.empresa)}" id="cfg-emp" placeholder="Ej: Mi Empresa IT">
+      </div>
+    </div>
+    <div style="background:${bg};border:1px solid ${bd};border-radius:14px;padding:20px;margin-bottom:16px">
+      <div style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:4px;font-size:15px">💬 WhatsApp</div>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.5">El resumen se envía al <strong>finalizar el turno</strong>, no por cada registro.</p>
+      <div style="margin-bottom:12px">
+        <label style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);display:block;margin-bottom:6px">Token de acceso (Meta)</label>
+        <input type="password" style="${inp}" value="${esc(c.wa_token)}" id="cfg-tok" placeholder="EAAxxxxx...">
+      </div>
+      <div style="margin-bottom:12px">
+        <label style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);display:block;margin-bottom:6px">Phone Number ID</label>
+        <input style="${inp}" value="${esc(c.wa_phone_id)}" id="cfg-pid" placeholder="1234567890">
+      </div>
+      <div style="margin-bottom:16px">
+        <label style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);display:block;margin-bottom:6px">Número destino (con código país, sin +)</label>
+        <input style="${inp}" value="${esc(c.wa_numero)}" id="cfg-num" placeholder="5491187654321">
+      </div>
+      <button onclick="testWA()" id="btn-twa" style="width:100%;padding:11px;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.3);border-radius:10px;color:#22c55e;font-family:'DM Sans',sans-serif;font-weight:600;font-size:14px;cursor:pointer">📲 Enviar mensaje de prueba</button>
+      <div id="wa-res" style="margin-top:10px;display:none"></div>
+    </div>
+    <div style="background:rgba(59,130,246,.07);border:1px solid rgba(59,130,246,.2);border-radius:12px;padding:14px;margin-bottom:20px;font-size:13px;color:${dk?"#93c5fd":"#1d4ed8"};line-height:1.7">
+      <strong>El mensaje de cierre de turno incluye:</strong><br>
+      📋 Total de trabajos · Finalizados · Críticos<br>
+      ⏱ Tiempo trabajado total · Pendientes sin cerrar<br>
+      📝 Detalle de cada trabajo del turno
+    </div>
+    <button onclick="guardarCfg()" style="width:100%;padding:14px;background:linear-gradient(135deg,#3b82f6,#6366f1);border:none;border-radius:12px;color:#fff;font-family:'Syne',sans-serif;font-weight:700;font-size:16px;cursor:pointer;box-shadow:0 4px 16px rgba(59,130,246,.3)">💾 Guardar configuración</button>
+    ${buildStorageBar(dk)}
+    ${buildOficinasConfig(dk)}
+    ${buildPDFHeaderConfig(dk)}
+    <button onclick="openBackup()" style="width:100%;padding:13px;margin-top:12px;background:${dk?"rgba(34,197,94,.1)":"rgba(34,197,94,.07)"};border:1px solid rgba(34,197,94,.25);border-radius:12px;color:#4ade80;font-family:'DM Sans',sans-serif;font-weight:600;font-size:15px;cursor:pointer">💾 Backup & Restaurar datos</button>
+    <button id="pwa-install-btn" onclick="instalarPWA()" style="display:${_pwaInstallPrompt?"block":"none"};width:100%;padding:13px;margin-top:12px;background:linear-gradient(135deg,#7c3aed,#6366f1);border:none;border-radius:12px;color:#fff;font-family:'Syne',sans-serif;font-weight:700;font-size:15px;cursor:pointer">📲 Instalar app en pantalla de inicio</button>
+    <div style="margin-top:12px;background:rgba(99,102,241,.07);border:1px solid rgba(99,102,241,.2);border-radius:12px;padding:14px;font-size:12px;color:${dk?"#a5b4fc":"#4338ca"};line-height:1.6">
+      <strong>📱 Modo offline (PWA):</strong> En Android Chrome tocá los 3 puntos → "Instalar app". En iOS Safari tocá Compartir → "Agregar a pantalla de inicio". Una vez instalada funciona sin internet.
+    </div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════
+// FORM MODAL
+// ═══════════════════════════════════════════
+function buildFormModal(dk){
+  const bg=dk?"#111827":"#fff",bd=dk?"#1e2d45":"#e2e8f0";
+  const inp=`width:100%;padding:10px 13px;background:${dk?"#131f30":"#f8fafc"};border:1.5px solid ${bd};border-radius:9px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px`;
+  const e=S.editItem,f=S._fd||{fecha:e?.fecha||nowDate(),hora_inicio:e?.hora_inicio||nowTime(),hora_fin:e?.hora_fin||"",tipo:e?.tipo||"",descripcion:e?.descripcion||"",solicitante:e?.solicitante||"",oficina:e?.oficina||"",prioridad:e?.prioridad||"media",estado:e?.estado||"finalizado",notas:e?.notas||"",foto:e?.foto||null};
+  if(!S._fd)S._fd=f;
+  return`<div onclick="closeForm()" style="position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:200;display:flex;align-items:flex-end;justify-content:center">
+    <div onclick="event.stopPropagation()" style="background:${bg};width:100%;max-width:600px;border-radius:20px 20px 0 0;padding:24px 20px 32px;max-height:92vh;overflow-y:auto;animation:slideUp .3s ease">
+      <div style="width:40px;height:4px;background:${bd};border-radius:2px;margin:0 auto 20px"></div>
+      <h3 style="font-family:'Syne',sans-serif;font-size:18px;font-weight:800;margin-bottom:20px">${e?"✏️ Editar":"➕ Nuevo"} registro</h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:14px">
+        <div><label style="font-size:12px;font-weight:600;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px">Fecha</label>
+          <input type="date" style="${inp}" value="${f.fecha}" id="f-fecha"></div>
+        <div><label style="font-size:12px;font-weight:600;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px">Hora inicio *</label>
+          <input type="time" style="${inp}" value="${f.hora_inicio}" id="f-hi"></div>
+        <div><label style="font-size:12px;font-weight:600;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px">Hora fin</label>
+          <input type="time" style="${inp}" value="${f.hora_fin}" id="f-hf"></div>
+      </div>
+      <div style="margin-bottom:14px">
+        <label style="font-size:12px;font-weight:600;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px">Tipo de trabajo *</label>
+        <select style="${inp}" id="f-tipo">
+          <option value="">Seleccionar...</option>
+          ${TIPOS.map(t=>`<option value="${esc(t)}" ${f.tipo===t?"selected":""}>${esc(t)}</option>`).join("")}
+        </select>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
+        <div><label style="font-size:12px;font-weight:600;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px">Solicitante</label>
+          <input type="text" style="${inp}" id="f-sol" value="${esc(f.solicitante)}" placeholder="Nombre del usuario"></div>
+        <div><label style="font-size:12px;font-weight:600;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px">Oficina / Sector</label>
+          <input list="ofi-list" style="${inp}" id="f-ofi" value="${esc(f.oficina)}" placeholder="Seleccioná o escribí">
+          <datalist id="ofi-list">${S.oficinas.map(o=>`<option value="${esc(o)}">`).join("")}</datalist></div>
+      </div>
+      <div style="margin-bottom:14px">
+        <label style="font-size:12px;font-weight:600;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px">Descripción *</label>
+        <textarea style="${inp};resize:vertical;min-height:80px;line-height:1.6" id="f-desc" placeholder="Qué problema había, qué se hizo...">${esc(f.descripcion)}</textarea>
+      </div>
+      <div style="margin-bottom:14px">
+        <label style="font-size:12px;font-weight:600;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px">Notas</label>
+        <textarea style="${inp};resize:vertical;min-height:56px;line-height:1.6" id="f-notas" placeholder="Pendientes, recomendaciones...">${esc(f.notas)}</textarea>
+      </div>
+      <div style="margin-bottom:14px">
+        <label style="font-size:12px;font-weight:600;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px">📷 Foto adjunta</label>
+        <div style="display:flex;gap:8px;align-items:center">
+          <label style="padding:8px 14px;background:rgba(168,85,247,.12);color:#c084fc;border:1px solid rgba(168,85,247,.25);border-radius:8px;font-size:13px;font-weight:600;cursor:pointer">
+            📷 ${f.foto?"Cambiar foto":"Agregar foto"}
+            <input type="file" accept="image/*" capture="environment" style="display:none" onchange="fotoForm(this)">
+          </label>
+          ${f.foto?`<img src="${f.foto}" style="height:44px;width:44px;object-fit:cover;border-radius:8px;border:2px solid rgba(168,85,247,.3)">
+            <button onclick="syncFd();S._fd.foto=null;render()" style="padding:6px 10px;background:rgba(239,68,68,.1);color:#f87171;border:1px solid rgba(239,68,68,.2);border-radius:8px;font-size:12px;cursor:pointer">✕</button>`:""}
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:22px">
+        <div>
+          <label style="font-size:12px;font-weight:600;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:8px">Prioridad</label>
+          <div id="form-prio-btns" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+            ${Object.entries(PRIO).map(([k,v])=>`<button onclick="syncFd();S._fd.prioridad='${k}';rerenderPrioEstado()" style="padding:8px 4px;border-radius:9px;cursor:pointer;border:2px solid ${f.prioridad===k?v.color:bd};background:${f.prioridad===k?v.bg:dk?"#131f30":"#f8fafc"};display:flex;flex-direction:column;align-items:center;gap:2px">
+              <span style="font-size:14px">${v.emoji}</span>
+              <span style="font-size:10px;font-weight:700;color:${f.prioridad===k?v.color:"var(--muted)"};text-transform:uppercase">${v.label}</span>
+            </button>`).join("")}
+          </div>
+        </div>
+        <div>
+          <label style="font-size:12px;font-weight:600;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:8px">Estado</label>
+          <div id="form-estado-btns" style="display:flex;flex-direction:column;gap:6px">
+            ${Object.entries(ESTADO).map(([k,v])=>`<button onclick="syncFd();S._fd.estado='${k}';rerenderPrioEstado()" style="padding:8px 12px;border-radius:9px;cursor:pointer;text-align:left;border:2px solid ${f.estado===k?v.color:bd};background:${f.estado===k?v.color+"18":dk?"#131f30":"#f8fafc"};color:${f.estado===k?v.color:"var(--muted)"};font-size:13px;font-weight:${f.estado===k?700:500}">
+              ${v.emoji} ${v.label}
+            </button>`).join("")}
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px">
+        <button onclick="closeForm()" style="flex:1;padding:13px;background:${dk?"rgba(255,255,255,.06)":"#f1f5f9"};border:1px solid ${bd};border-radius:12px;color:var(--text);font-family:'DM Sans',sans-serif;font-weight:600;font-size:15px;cursor:pointer">Cancelar</button>
+        <button onclick="submitForm()" style="flex:2;padding:13px;background:linear-gradient(135deg,#3b82f6,#6366f1);border:none;border-radius:12px;color:#fff;font-family:'Syne',sans-serif;font-weight:700;font-size:15px;cursor:pointer;box-shadow:0 4px 16px rgba(59,130,246,.3)">${e?"💾 Guardar cambios":"✅ Guardar registro"}</button>
+      </div>
+      ${!e?`<button onclick="guardarComoPlantilla()" style="width:100%;margin-top:10px;padding:11px;background:rgba(234,179,8,.1);border:1px solid rgba(234,179,8,.3);border-radius:12px;color:#eab308;font-family:'DM Sans',sans-serif;font-weight:600;font-size:14px;cursor:pointer">⚡ Guardar como plantilla</button>`:""}
+    </div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════
+// STORAGE PROGRESS BAR
+// ═══════════════════════════════════════════
+function buildStorageBar(dk){
+  // Calculate total localStorage usage for guardia_it keys
+  let totalBytes=0;
+  const keys=[SK,CK,TK,TRNK,PK,OK,HDK];
+  keys.forEach(k=>{const v=localStorage.getItem(k);if(v)totalBytes+=v.length*2;});
+  // Estimate: localStorage typically 5MB
+  const maxBytes=5*1024*1024;
+  const pct=Math.min(100,(totalBytes/maxBytes)*100);
+  const kb=(totalBytes/1024).toFixed(1);
+  const maxKB=(maxBytes/1024).toFixed(0);
+  const color=pct>80?"#ef4444":pct>50?"#f97316":"#22c55e";
+  const bgColor=pct>80?"rgba(239,68,68,.12)":pct>50?"rgba(249,115,22,.12)":"rgba(34,197,94,.1)";
+  const bdColor=pct>80?"rgba(239,68,68,.3)":pct>50?"rgba(249,115,22,.3)":"rgba(34,197,94,.2)";
+  return`<div style="background:${bgColor};border:1px solid ${bdColor};border-radius:12px;padding:14px;margin-top:12px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <span style="font-size:13px;font-weight:700;color:${color}">📦 Almacenamiento local</span>
+      <span style="font-size:12px;color:var(--muted)">${kb} KB / ${maxKB} KB</span>
+    </div>
+    <div style="background:${dk?"rgba(255,255,255,.1)":"rgba(0,0,0,.1)"};border-radius:999px;height:8px;overflow:hidden">
+      <div style="width:${pct.toFixed(1)}%;height:100%;background:${color};border-radius:999px;transition:width .4s ease"></div>
+    </div>
+    <div style="margin-top:6px;font-size:11px;color:var(--muted)">${pct.toFixed(1)}% usado · ${S.registros.length} registros guardados</div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════
+// OFICINAS CONFIG
+// ═══════════════════════════════════════════
+function buildOficinasConfig(dk){
+  const bg=dk?"#111827":"#fff",bd=dk?"#1e2d45":"#e2e8f0";
+  return`<div style="background:${bg};border:1px solid ${bd};border-radius:14px;padding:20px;margin-top:12px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+      <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:15px">🏢 Oficinas precargadas</div>
+      <span style="font-size:12px;color:var(--muted)">${S.oficinas.length} oficinas</span>
+    </div>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.5">Al cargar un registro podés elegir la oficina de la lista o escribir una nueva.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
+      ${S.oficinas.map((o,i)=>`<span style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px 5px 12px;background:${dk?"rgba(59,130,246,.12)":"rgba(59,130,246,.08)"};border:1px solid rgba(59,130,246,.2);border-radius:999px;font-size:12px;font-weight:600;color:#60a5fa">${esc(o)}<button onclick="eliminarOficina(${i})" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:12px;padding:0;line-height:1;display:flex;align-items:center">✕</button></span>`).join("")}
+    </div>
+    <div style="display:flex;gap:8px">
+      <input id="nueva-oficina" type="text" placeholder="Nueva oficina..." style="flex:1;padding:9px 12px;background:${dk?"#131f30":"#f8fafc"};border:1.5px solid ${bd};border-radius:9px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px" onkeydown="if(event.key==='Enter')agregarOficina()">
+      <button onclick="agregarOficina()" style="padding:9px 16px;background:linear-gradient(135deg,#3b82f6,#6366f1);border:none;border-radius:9px;color:#fff;font-family:'Syne',sans-serif;font-weight:700;font-size:13px;cursor:pointer">+ Agregar</button>
+    </div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════
+// PDF HEADER CONFIG
+// ═══════════════════════════════════════════
+function buildPDFHeaderConfig(dk){
+  const bg=dk?"#111827":"#fff",bd=dk?"#1e2d45":"#e2e8f0";
+  const inp=`width:100%;padding:10px 13px;background:${dk?"#131f30":"#f8fafc"};border:1.5px solid ${bd};border-radius:9px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px`;
+  const ph=S.pdfHeader;
+  return`<div style="background:${bg};border:1px solid ${bd};border-radius:14px;padding:20px;margin-top:12px">
+    <div style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:4px;font-size:15px">📄 Encabezado del PDF</div>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.5">Logo e institución que aparecerán en el encabezado al exportar PDF.</p>
+    ${ph.logo?`<div style="display:flex;align-items:center;gap:12px;padding:10px;background:${dk?"rgba(255,255,255,.04)":"#f8fafc"};border:1px solid ${bd};border-radius:10px;margin-bottom:12px">
+      <img src="${ph.logo}" style="height:52px;max-width:140px;object-fit:contain;border-radius:6px">
+      <div style="flex:1">
+        <div style="font-size:13px;font-weight:700">${esc(ph.linea1)}</div>
+        <div style="font-size:12px;color:var(--muted)">${esc(ph.linea2)}</div>
+      </div>
+      <button onclick="S.pdfHeader.logo=null;saveHeader(S.pdfHeader);render()" style="padding:6px 10px;background:rgba(239,68,68,.1);color:#f87171;border:1px solid rgba(239,68,68,.2);border-radius:8px;font-size:12px;cursor:pointer">✕</button>
+    </div>`:`<label style="display:flex;align-items:center;gap:10px;padding:11px 14px;background:rgba(99,102,241,.08);border:1.5px dashed rgba(99,102,241,.35);border-radius:10px;cursor:pointer;margin-bottom:12px">
+      <span style="font-size:22px">🖼️</span>
+      <div>
+        <div style="font-size:13px;font-weight:600;color:#a5b4fc">Subir logo (PNG, JPG)</div>
+        <div style="font-size:11px;color:var(--muted)">Recomendado: fondo transparente o blanco</div>
+      </div>
+      <input type="file" accept="image/*" style="display:none" onchange="cargarLogoPDF(this)">
+    </label>`}
+    <div style="margin-bottom:10px">
+      <label style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);display:block;margin-bottom:6px">Línea 1 (nombre institución)</label>
+      <input style="${inp}" id="pdf-l1" value="${esc(ph.linea1)}" placeholder="Prefectura San Lorenzo">
+    </div>
+    <div style="margin-bottom:14px">
+      <label style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);display:block;margin-bottom:6px">Línea 2 (sección / área)</label>
+      <input style="${inp}" id="pdf-l2" value="${esc(ph.linea2)}" placeholder="Seccion Comunicaciones e Informatica">
+    </div>
+    <button onclick="guardarHeaderPDF()" style="width:100%;padding:12px;background:linear-gradient(135deg,#dc2626,#b91c1c);border:none;border-radius:10px;color:#fff;font-family:'Syne',sans-serif;font-weight:700;font-size:14px;cursor:pointer">💾 Guardar encabezado PDF</button>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════
+// OFICINAS MODAL (no longer needed as standalone)
+// ═══════════════════════════════════════════
+function buildOficinasModal(dk){return"";}
+
+
+function buildFirmaModal(dk){
+  const bg=dk?"#111827":"#fff";
+  const hoy=nowDate(),regs=S.registros.filter(r=>r.fecha===hoy);
+  const fin=regs.filter(r=>r.estado==="finalizado").length,crit=regs.filter(r=>r.prioridad==="critica").length;
+  let mins=0;regs.forEach(r=>{if(r.hora_inicio&&r.hora_fin)mins+=minsDiff(r.hora_inicio,r.hora_fin);});
+  const h=Math.floor(mins/60),m=mins%60;
+  const pend=regs.filter(r=>r.estado!=="finalizado"&&r.estado!=="derivado");
+  const ahora=new Date().toLocaleString("es-AR");
+  const detalle=regs.map((r,i)=>{
+    const pe=PRIO[r.prioridad]||PRIO.media,ee=ESTADO[r.estado]||ESTADO.finalizado,dd=dur(r.hora_inicio,r.hora_fin);
+    return `${i+1}. [#${String(r.id).padStart(3,"0")}] ${r.tipo}${r.prioridad==="critica"?" ⚠ CRÍTICO":""}\n`+
+      `   Estado: ${ee.label} ${ee.emoji} | Prioridad: ${pe.label}\n`+
+      (r.solicitante?`   Solicitante: ${r.solicitante}${r.oficina?" — "+r.oficina:""}\n`:r.oficina?`   Oficina: ${r.oficina}\n`:"")+
+      `   Horario: ${r.hora_inicio||"—"}${r.hora_fin?" → "+r.hora_fin:""}${dd!=="—"?" ("+dd+")":""}\n`+
+      `   Descripción: ${r.descripcion}\n`+
+      (r.notas?`   Notas: ${r.notas}\n`:"");
+  }).join("\n");
+  const txt=`GUARDIA IT — RESUMEN DEL TURNO\n${"━".repeat(34)}\nTécnico: ${S.config.tecnico}\nEmpresa: ${S.config.empresa}\nFecha: ${ahora}\n${"━".repeat(34)}\nTotal: ${regs.length} | Finalizados: ${fin} | Críticos: ${crit}\nTiempo trabajado: ${h}h ${m}min\n${pend.length>0?"⚠ Sin cerrar: "+pend.map(r=>"#"+String(r.id).padStart(3,"0")+" "+r.tipo+(r.solicitante?" ("+r.solicitante+")":"")).join(", ")+"\n":""}${"━".repeat(34)}\nDETALLE:\n\n${detalle}${"━".repeat(34)}\n_Generado: ${ahora}_`;
+  return`<div onclick="S.showFirma=false;render()" style="position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:200;display:flex;align-items:flex-end;justify-content:center">
+    <div onclick="event.stopPropagation()" style="background:${bg};width:100%;max-width:600px;border-radius:20px 20px 0 0;padding:24px 20px 36px;max-height:88vh;overflow-y:auto;animation:slideUp .3s ease">
+      <div style="width:40px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 20px"></div>
+      <h3 style="font-family:'Syne',sans-serif;font-size:18px;font-weight:800;margin-bottom:4px">📋 Resumen del turno</h3>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:20px">${esc(ahora)}</p>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px">
+        ${[{v:regs.length,l:"Trabajos",c:"#6366f1",i:"📋"},{v:fin,l:"Finalizados",c:"#22c55e",i:"✅"},{v:crit,l:"Críticos",c:"#ef4444",i:"🔴"}].map(s=>`<div style="background:${dk?"rgba(255,255,255,.04)":"#f8fafc"};border:1px solid var(--border);border-radius:12px;padding:14px;text-align:center;border-top:3px solid ${s.c}"><div style="font-size:18px">${s.i}</div><div style="font-family:'Syne',sans-serif;font-size:24px;font-weight:800;color:${s.c}">${s.v}</div><div style="font-size:11px;color:var(--muted)">${s.l}</div></div>`).join("")}
+      </div>
+      <div style="background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.2);border-radius:12px;padding:14px;margin-bottom:20px;text-align:center">
+        <div style="font-size:13px;color:#60a5fa;font-weight:600;margin-bottom:4px">⏱ Tiempo trabajado</div>
+        <div style="font-family:'Syne',sans-serif;font-size:28px;font-weight:800;color:#3b82f6">${h}h ${m}min</div>
+      </div>
+      ${pend.length>0?`<div style="background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2);border-radius:12px;padding:14px;margin-bottom:20px"><div style="font-size:13px;font-weight:700;color:#f87171;margin-bottom:8px">⚠️ Sin cerrar (${pend.length})</div>${pend.map(r=>`<div style="padding:7px 0;border-bottom:1px solid rgba(239,68,68,.1)"><div style="font-size:13px;color:${dk?"#fca5a5":"#dc2626"};font-weight:600">#${String(r.id).padStart(3,"0")} — ${esc(r.tipo)} ${ESTADO[r.estado]?.emoji||""} ${ESTADO[r.estado]?.label||""}</div>${r.solicitante||r.oficina?`<div style="font-size:12px;color:var(--muted);margin-top:2px">${r.solicitante?`👤 ${esc(r.solicitante)}`:""}${r.solicitante&&r.oficina?" · ":""}${r.oficina?`🏢 ${esc(r.oficina)}`:""}</div>`:""}${r.descripcion?`<div style="font-size:12px;color:var(--muted);margin-top:1px;font-style:italic">${esc(r.descripcion.length>60?r.descripcion.slice(0,60)+"…":r.descripcion)}</div>`:""}</div>`).join("")}</div>`:""}
+      <div style="background:${dk?"rgba(255,255,255,.04)":"#f8fafc"};border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:20px">
+        <div style="font-size:11px;font-weight:600;color:var(--muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:.06em">Texto para copiar</div>
+        <div id="firma-txt" style="font-size:12px;line-height:1.7;color:var(--text);white-space:pre-wrap;font-family:monospace">${esc(txt)}</div>
+      </div>
+      <div style="display:flex;gap:10px">
+        <button onclick="copiarFirma()" style="flex:1;padding:13px;background:rgba(59,130,246,.15);border:1px solid rgba(59,130,246,.3);border-radius:12px;color:#60a5fa;font-family:'DM Sans',sans-serif;font-weight:600;font-size:14px;cursor:pointer">📋 Copiar</button>
+        <button onclick="S.showFirma=false;render()" style="flex:1;padding:13px;background:${dk?"rgba(255,255,255,.06)":"#f1f5f9"};border:1px solid var(--border);border-radius:12px;color:var(--text);font-family:'DM Sans',sans-serif;font-weight:600;font-size:14px;cursor:pointer">Cerrar</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════
+// BACKUP MODAL
+// ═══════════════════════════════════════════
+function buildBackupModal(dk){
+  const bg=dk?"#111827":"#fff";
+  const bytes=JSON.stringify(S.registros).length,kb=(bytes/1024).toFixed(1),pct=((bytes/5000000)*100).toFixed(2);
+  return`<div onclick="S.showBackup=false;render()" style="position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:200;display:flex;align-items:flex-end;justify-content:center">
+    <div onclick="event.stopPropagation()" style="background:${bg};width:100%;max-width:500px;border-radius:20px 20px 0 0;padding:24px 20px 36px;animation:slideUp .3s ease">
+      <div style="width:40px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 20px"></div>
+      <h3 style="font-family:'Syne',sans-serif;font-size:18px;font-weight:800;margin-bottom:20px">💾 Backup & Restaurar</h3>
+      <div style="background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.2);border-radius:12px;padding:14px;margin-bottom:20px">
+        <div style="font-size:13px;font-weight:600;color:#4ade80;margin-bottom:8px">📊 Almacenamiento</div>
+        <div style="font-size:13px;color:${dk?"#86efac":"#16a34a"};line-height:1.7">📋 Registros: <strong>${S.registros.length}</strong><br>💾 Tamaño: <strong>${kb} KB</strong> de ~5.000 KB<br>📈 Uso: <strong>${pct}%</strong></div>
+      </div>
+      <div style="background:${dk?"rgba(255,255,255,.03)":"#f8fafc"};border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:12px">
+        <div style="font-size:14px;font-weight:700;margin-bottom:6px">⬇️ Exportar respaldo</div>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:12px;line-height:1.5">Descarga tus datos como JSON. Guardalo en Drive o WhatsApp.</p>
+        <button onclick="exportBackup()" style="width:100%;padding:12px;background:linear-gradient(135deg,#22c55e,#16a34a);border:none;border-radius:10px;color:#fff;font-family:'Syne',sans-serif;font-weight:700;font-size:14px;cursor:pointer">💾 Descargar respaldo JSON</button>
+      </div>
+      <div style="background:${dk?"rgba(255,255,255,.03)":"#f8fafc"};border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:20px">
+        <div style="font-size:14px;font-weight:700;margin-bottom:6px">⬆️ Restaurar respaldo</div>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:12px;line-height:1.5">⚠️ Reemplaza todos los datos actuales.</p>
+        <label style="display:block;width:100%;padding:12px;background:rgba(59,130,246,.12);border:1px dashed rgba(59,130,246,.4);border-radius:10px;color:#60a5fa;font-family:'DM Sans',sans-serif;font-weight:600;font-size:14px;cursor:pointer;text-align:center">
+          📂 Seleccionar archivo JSON
+          <input type="file" accept=".json" style="display:none" onchange="importBackup(this.files[0])">
+        </label>
+      </div>
+      <button onclick="S.showBackup=false;render()" style="width:100%;padding:13px;background:${dk?"rgba(255,255,255,.06)":"#f1f5f9"};border:1px solid var(--border);border-radius:12px;color:var(--text);font-family:'DM Sans',sans-serif;font-weight:600;font-size:15px;cursor:pointer">Cerrar</button>
+    </div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════
+// PHOTO MODAL
+// ═══════════════════════════════════════════
+function buildPhotoModal(){
+  const r=S.registros.find(x=>x.id===S.photoModal);
+  if(!r||!r.foto)return"";
+  return`<div onclick="S.photoModal=null;render()" style="position:fixed;inset:0;background:rgba(0,0,0,.93);z-index:300;display:flex;align-items:center;justify-content:center;padding:20px">
+    <img src="${r.foto}" style="max-width:100%;max-height:80vh;border-radius:12px;object-fit:contain">
+  </div>`;
+}
+
+// ═══════════════════════════════════════════
+// ACTIONS
+// ═══════════════════════════════════════════
+function bindInputs(){}
+function syncFd(){
+  if(!S._fd)return;
+  S._fd.fecha=$("f-fecha")?.value||S._fd.fecha;
+  S._fd.hora_inicio=$("f-hi")?.value||S._fd.hora_inicio;
+  S._fd.hora_fin=$("f-hf")?.value||S._fd.hora_fin;
+  S._fd.tipo=$("f-tipo")?.value||S._fd.tipo;
+  S._fd.descripcion=$("f-desc")?.value??S._fd.descripcion;
+  S._fd.solicitante=$("f-sol")?.value??S._fd.solicitante;
+  S._fd.oficina=$("f-ofi")?.value??S._fd.oficina;
+  S._fd.notas=$("f-notas")?.value??S._fd.notas;
+}
+function rerenderPrioEstado(){
+  const dk=S.theme==="dark";
+  const bd=dk?"#1e2d45":"#e2e8f0";
+  const f=S._fd;
+  // Re-render only priority buttons
+  const prioEl=$("form-prio-btns");
+  if(prioEl){
+    prioEl.innerHTML=Object.entries(PRIO).map(([k,v])=>`<button onclick="syncFd();S._fd.prioridad='${k}';rerenderPrioEstado()" style="padding:8px 4px;border-radius:9px;cursor:pointer;border:2px solid ${f.prioridad===k?v.color:bd};background:${f.prioridad===k?v.bg:dk?"#131f30":"#f8fafc"};display:flex;flex-direction:column;align-items:center;gap:2px">
+      <span style="font-size:14px">${v.emoji}</span>
+      <span style="font-size:10px;font-weight:700;color:${f.prioridad===k?v.color:"var(--muted)"};text-transform:uppercase">${v.label}</span>
+    </button>`).join("");
+  }
+  // Re-render only estado buttons
+  const estEl=$("form-estado-btns");
+  if(estEl){
+    estEl.innerHTML=Object.entries(ESTADO).map(([k,v])=>`<button onclick="syncFd();S._fd.estado='${k}';rerenderPrioEstado()" style="padding:8px 12px;border-radius:9px;cursor:pointer;text-align:left;border:2px solid ${f.estado===k?v.color:bd};background:${f.estado===k?v.color+"18":dk?"#131f30":"#f8fafc"};color:${f.estado===k?v.color:"var(--muted)"};font-size:13px;font-weight:${f.estado===k?700:500}">
+      ${v.emoji} ${v.label}
+    </button>`).join("");
+  }
+}
+function toggleTheme(){S.theme=S.theme==="dark"?"light":"dark";document.body.className=S.theme==="light"?"light":"";saveTh(S.theme);render();}
+function setTab(t){S.tab=t;render();}
+function toggleExp(id){S.expandId=S.expandId===id?null:id;render();}
+function toggleHExp(id){S.histExpandId=S.histExpandId===id?null:id;render();}
+function openForm(){S.showForm=true;S.editItem=null;S._fd=null;render();}
+function closeForm(){S.showForm=false;S.editItem=null;S._fd=null;render();}
+function editarReg(id){S.editItem=S.registros.find(r=>r.id===id)||null;S._fd=S.editItem?{...S.editItem}:null;S.showForm=true;render();}
+function finalizarReg(id){S.registros=S.registros.map(r=>r.id===id?{...r,estado:"finalizado",hora_fin:r.hora_fin||nowTime()}:r);saveR(S.registros);toast("✅ Finalizado");render();}
+function eliminarReg(id){if(!confirm("¿Eliminar este registro?"))return;S.registros=S.registros.filter(r=>r.id!==id);saveR(S.registros);if(S.timers[id]){clearInterval(S.timers[id].iv);delete S.timers[id];}toast("Eliminado","error");render();}
+function adjFoto(id){const i=document.createElement("input");i.type="file";i.accept="image/*";i.capture="environment";i.onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=ev=>{S.registros=S.registros.map(r=>r.id===id?{...r,foto:ev.target.result}:r);saveR(S.registros);toast("📷 Foto adjuntada");render();};rd.readAsDataURL(f);};i.click();}
+function openPhoto(id){S.photoModal=id;render();}
+function fotoForm(i){const f=i.files[0];if(!f)return;const rd=new FileReader();rd.onload=e=>{S._fd.foto=e.target.result;render();};rd.readAsDataURL(f);}
+function submitForm(){
+  const f={...S._fd,fecha:$("f-fecha")?.value||S._fd.fecha,hora_inicio:$("f-hi")?.value||S._fd.hora_inicio,hora_fin:$("f-hf")?.value||S._fd.hora_fin,tipo:$("f-tipo")?.value||S._fd.tipo,descripcion:$("f-desc")?.value||S._fd.descripcion,solicitante:$("f-sol")?.value||S._fd.solicitante,oficina:$("f-ofi")?.value||S._fd.oficina,notas:$("f-notas")?.value||S._fd.notas};
+  if(!f.tipo){toast("⚠️ Seleccioná el tipo","error");return;}
+  if(!f.descripcion?.trim()){toast("⚠️ La descripción es obligatoria","error");return;}
+  if(S.editItem){S.registros=S.registros.map(r=>r.id===S.editItem.id?{...r,...f}:r);saveR(S.registros);toast("✅ Registro actualizado");}
+  else{const n={...f,id:nextId++,foto:f.foto||null};S.registros=[n,...S.registros];saveR(S.registros);sendWA(n,S.config);toast(`✅ Registro #${String(n.id).padStart(3,"0")} guardado`);}
+  S.showForm=false;S.editItem=null;S._fd=null;render();
+}
+function limpiarF(){S.filtroFecha="";S.filtroTipo="";S.filtroPrio="";S.filtroTexto="";render();}
+function agregarOficina(){
+  const inp=$("nueva-oficina");if(!inp)return;
+  const val=inp.value.trim();if(!val)return;
+  if(S.oficinas.includes(val)){toast("⚠️ Ya existe esa oficina","error");return;}
+  S.oficinas=[...S.oficinas,val];saveOficinas(S.oficinas);toast("✅ Oficina agregada");render();
+}
+function eliminarOficina(i){
+  S.oficinas=S.oficinas.filter((_,idx)=>idx!==i);saveOficinas(S.oficinas);render();
+}
+function cargarLogoPDF(input){
+  const f=input.files[0];if(!f)return;
+  const rd=new FileReader();
+  rd.onload=e=>{S.pdfHeader.logo=e.target.result;saveHeader(S.pdfHeader);toast("🖼️ Logo cargado");render();};
+  rd.readAsDataURL(f);
+}
+function guardarHeaderPDF(){
+  S.pdfHeader={...S.pdfHeader,linea1:$("pdf-l1")?.value||S.pdfHeader.linea1,linea2:$("pdf-l2")?.value||S.pdfHeader.linea2};
+  saveHeader(S.pdfHeader);toast("✅ Encabezado PDF guardado");
+}
+function openFirma(){S.showFirma=true;render();}
+function copiarFirma(){const e=$("firma-txt");if(!e)return;navigator.clipboard.writeText(e.textContent).then(()=>toast("📋 Copiado")).catch(()=>toast("❌ No se pudo copiar","error"));}
+function openBackup(){S.showBackup=true;render();}
+function guardarCfg(){S.config={tecnico:$("cfg-tec")?.value||S.config.tecnico,empresa:$("cfg-emp")?.value||S.config.empresa,wa_token:$("cfg-tok")?.value||S.config.wa_token,wa_phone_id:$("cfg-pid")?.value||S.config.wa_phone_id,wa_numero:$("cfg-num")?.value||S.config.wa_numero};saveC(S.config);toast("✅ Configuración guardada");}
+async function testWA(){
+  const b=$("btn-twa"),r=$("wa-res");
+  const cfg={tecnico:$("cfg-tec")?.value||S.config.tecnico,wa_token:$("cfg-tok")?.value||S.config.wa_token,wa_phone_id:$("cfg-pid")?.value||S.config.wa_phone_id,wa_numero:$("cfg-num")?.value||S.config.wa_numero};
+  if(!cfg.wa_token||!cfg.wa_phone_id||!cfg.wa_numero){r.style.display="block";r.innerHTML=`<div style="padding:10px;background:rgba(239,68,68,.1);color:#f87171;border:1px solid rgba(239,68,68,.3);border-radius:8px;font-size:13px">⚠️ Completá token, Phone ID y número.</div>`;return;}
+  b.textContent="⏳ Enviando...";b.disabled=true;r.style.display="none";
+  try{
+    const msg=`🛡️ *Guardia IT — Prueba*\n✅ Configuración correcta\n👤 ${cfg.tecnico}\n🕐 ${new Date().toLocaleString("es-AR")}`;
+    const res=await fetch(`https://graph.facebook.com/v18.0/${cfg.wa_phone_id}/messages`,{method:"POST",headers:{"Authorization":`Bearer ${cfg.wa_token}`,"Content-Type":"application/json"},body:JSON.stringify({messaging_product:"whatsapp",to:cfg.wa_numero,type:"text",text:{body:msg}})});
+    const data=await res.json();
+    r.style.display="block";
+    r.innerHTML=res.ok?`<div style="padding:10px;background:rgba(34,197,94,.1);color:#22c55e;border:1px solid rgba(34,197,94,.3);border-radius:8px;font-size:13px">✅ ¡Enviado! Revisá WhatsApp.</div>`:`<div style="padding:10px;background:rgba(239,68,68,.1);color:#f87171;border:1px solid rgba(239,68,68,.3);border-radius:8px;font-size:13px">❌ ${esc(data.error?.message||"Error desconocido")}</div>`;
+  }catch(e){r.style.display="block";r.innerHTML=`<div style="padding:10px;background:rgba(239,68,68,.1);color:#f87171;border:1px solid rgba(239,68,68,.3);border-radius:8px;font-size:13px">❌ Error de conexión.</div>`;}
+  b.textContent="📲 Enviar mensaje de prueba";b.disabled=false;
+}
+
+// ═══════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════
+if(S.theme==="light")document.body.className="light";
+
+// Primer uso: pedir nombre del técnico
+if(S.config.tecnico==="Mi Nombre"||!S.config.tecnico){
+  const nombre=prompt("👋 ¡Bienvenido a Guardia IT!\n\n¿Cuál es tu nombre? (aparecerá en los registros y WhatsApp)","");
+  if(nombre&&nombre.trim()){
+    S.config.tecnico=nombre.trim();
+    saveC(S.config);
+  }
+}
+
+// Capturar evento de instalación PWA
+let _pwaInstallPrompt=null;
+window.addEventListener("beforeinstallprompt",e=>{
+  e.preventDefault();
+  _pwaInstallPrompt=e;
+  // Mostrar botón instalar en config tab
+  const btn=document.getElementById("pwa-install-btn");
+  if(btn)btn.style.display="block";
+});
+window.addEventListener("appinstalled",()=>{_pwaInstallPrompt=null;toast("✅ App instalada en tu pantalla de inicio");});
+function instalarPWA(){
+  if(_pwaInstallPrompt){_pwaInstallPrompt.prompt();_pwaInstallPrompt.userChoice.then(()=>{_pwaInstallPrompt=null;});}
+  else{toast("En Safari: compartir → Agregar a pantalla de inicio","error");}
+}
+
+// Contador de tiempo del turno activo (actualiza cada minuto)
+setInterval(()=>{
+  const el=document.getElementById("turno-elapsed");
+  if(el&&S.turno){
+    const ini=new Date(S.turno.inicioTs);
+    const diff=Math.floor((Date.now()-ini)/60000);
+    const hh=Math.floor(diff/60),mm=diff%60;
+    el.textContent=`${hh>0?hh+"h ":""}${mm}min`;
+  }
+},30000);
+
+// Verificar alertas al iniciar
+setTimeout(checkAlertas, 2000);
+
+// SheetJS lazy load — con reintentos
+let _xlsxLoaded=false;
+function ensureXLSX(cb){
+  if(typeof XLSX!=="undefined"){cb();return;}
+  if(_xlsxLoaded){toast("⚠️ Excel no disponible. Necesitás conexión a internet.","error");return;}
+  _xlsxLoaded=true;
+  const s=document.createElement("script");
+  s.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+  s.onload=()=>cb();
+  s.onerror=()=>{
+    // Segundo intento con otra CDN
+    const s2=document.createElement("script");
+    s2.src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js";
+    s2.onload=()=>cb();
+    s2.onerror=()=>toast("❌ No se pudo cargar Excel. Verificá tu conexión.","error");
+    document.head.appendChild(s2);
+  };
+  document.head.appendChild(s);
+}
+// Precargar SheetJS al inicio
+const xlsxScript=document.createElement("script");
+xlsxScript.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+xlsxScript.onerror=()=>console.warn("SheetJS no cargó — Excel no disponible sin internet");
+document.head.appendChild(xlsxScript);
+
+render();
+</script>
+</body>
+</html>
